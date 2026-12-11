@@ -13,7 +13,7 @@ The Digital Entrepreneurs platform exposes two API surfaces:
 
 | Environment | WebSocket Relay | HTTP REST API |
 |---|---|---|
-| Production | `wss://digital-entrepreneurs-relay-daiki.fly.dev/ws` | `https://digital-entrepreneurs.vercel.app/api` |
+| Production | `wss://digital-entrepreneurs-relay-daiki.fly.dev/ws` | `https://digital-entrepreneurs-ai-powered-mo.vercel.app/api` |
 | Local dev | `ws://localhost:8081/ws` | `http://localhost:3000/api` |
 
 The relay server also exposes a plain HTTP endpoint on the same host/port (not `/ws`) for the health check.

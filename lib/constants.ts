@@ -49,3 +49,12 @@ export const SESSION_START_TIMEOUT_MS = 25_000;
  * Kept in code so a stale hosting-side env var can never point the client at a dead host.
  */
 export const DEFAULT_RELAY_URL = 'wss://digital-entrepreneurs-relay-daiki.fly.dev';
+
+/** Login page path */
+export const LOGIN_PATH = '/login';
+
+/**
+ * Route that clears stale Supabase auth cookies and then sends the user to the login page.
+ * Server Components cannot write cookies, so they redirect here instead of straight to login.
+ */
+export const SESSION_EXPIRED_PATH = '/auth/session-expired';

@@ -1,6 +1,7 @@
 // Implements #6: Live Interview page (server component)
 import { redirect } from 'next/navigation';
 import { getAuthUser } from '@/lib/auth';
+import { SESSION_EXPIRED_PATH } from '@/lib/constants';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { LiveInterviewView } from '@/components/interview/live-interview-view';
 
@@ -9,7 +10,12 @@ interface PageProps {
 }
 
 export default async function InterviewPage({ params }: PageProps) {
-  const user = await getAuthUser();
+  let user;
+  try {
+    user = await getAuthUser();
+  } catch {
+    redirect(SESSION_EXPIRED_PATH);
+  }
   const supabase = createServerSupabaseClient();
 
   const { data: interview, error } = await supabase

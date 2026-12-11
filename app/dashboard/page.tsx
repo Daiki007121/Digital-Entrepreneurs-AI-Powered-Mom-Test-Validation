@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { redirect } from 'next/navigation';
 import { getAuthUser } from '@/lib/auth';
+import { SESSION_EXPIRED_PATH } from '@/lib/constants';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { UserMenu } from '@/components/ui/user-menu';
@@ -13,7 +14,7 @@ export default async function DashboardPage() {
   try {
     user = await getAuthUser();
   } catch {
-    redirect('/login');
+    redirect(SESSION_EXPIRED_PATH);
   }
 
   const supabase = createServerSupabaseClient();

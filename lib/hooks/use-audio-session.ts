@@ -4,7 +4,8 @@
 import { useCallback, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { AudioStreamer } from '@/lib/audio-streamer';
-import { RMS_SILENCE_THRESHOLD } from '@/lib/constants';
+import { MIN_SPEECH_MS, RMS_SILENCE_THRESHOLD } from '@/lib/constants';
+import { isSustainedSpeech } from '@/lib/session-logic';
 
 interface AudioSessionCallbacks {
   onAudioData: (base64Audio: string) => void;
@@ -71,6 +72,8 @@ export function useAudioSession(): AudioSessionReturn {
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isSilentRef = useRef(true);
   const hasSpokenRef = useRef(false);
+  /** When mic audio last went above the silence threshold (null while quiet) */
+  const speechStartedAtRef = useRef<number | null>(null);
 
   const startCapture = useCallback(async (callbacks: AudioSessionCallbacks) => {
     callbacksRef.current = callbacks;
@@ -110,6 +113,7 @@ export function useAudioSession(): AudioSessionReturn {
 
         // Turn Complete Signaling Logic (2-second silence detector)
         if (rms < RMS_SILENCE_THRESHOLD) {
+          speechStartedAtRef.current = null;
           if (!isSilentRef.current) {
             isSilentRef.current = true;
             // Only start the 2-second timer to end their turn if they have spoken previously 
@@ -122,7 +126,16 @@ export function useAudioSession(): AudioSessionReturn {
             }
           }
         } else {
-          if (isSilentRef.current) {
+          const now = Date.now();
+          if (speechStartedAtRef.current === null) {
+            speechStartedAtRef.current = now;
+          }
+          // Implements #50: a short noise (cough, key press) is not speech — only treat
+          // the user as speaking once the audio has stayed loud for MIN_SPEECH_MS
+          if (
+            isSilentRef.current &&
+            isSustainedSpeech(speechStartedAtRef.current, now, MIN_SPEECH_MS)
+          ) {
             isSilentRef.current = false;
             // User started speaking again; clear the end-turn timer and mark them as speaking
             hasSpokenRef.current = true;
@@ -192,6 +205,7 @@ export function useAudioSession(): AudioSessionReturn {
     streamerRef.current = null;
     callbacksRef.current = null;
     isSilentRef.current = true;
+    speechStartedAtRef.current = null;
 
     setIsCapturing(false);
     setIsMuted(false);

@@ -66,6 +66,8 @@ export interface ActiveSession {
   isUserTurn: boolean;
   /** Timestamp of last audio chunk sent to client — silence tracking blocked for AUDIO_DRAIN_BUFFER_MS after this */
   lastAudioSentAt: number | null;
+  /** Set when the client reports the user's turn as complete; cleared once the AI starts answering */
+  awaitingAiSince: number | null;
   warningsSent: Set<string>;
   checkpointTimer: ReturnType<typeof setInterval> | null;
   durationTimer: ReturnType<typeof setInterval> | null;

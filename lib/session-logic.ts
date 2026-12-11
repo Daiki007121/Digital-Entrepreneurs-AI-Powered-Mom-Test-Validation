@@ -72,3 +72,18 @@ export function formatTranscriptForCheckpoint(
 ): string {
   return JSON.stringify(transcript);
 }
+
+/**
+ * Tells whether loud mic audio has lasted long enough to count as speech
+ * rather than a short noise.
+ * @param speechStartedAt - When the audio first went above the silence threshold; null if it is currently quiet
+ * @param now - Current time (ms)
+ * @param minSpeechMs - Minimum continuous duration to count as speech
+ */
+export function isSustainedSpeech(
+  speechStartedAt: number | null,
+  now: number,
+  minSpeechMs: number,
+): boolean {
+  return speechStartedAt !== null && now - speechStartedAt >= minSpeechMs;
+}

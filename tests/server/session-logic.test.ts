@@ -6,6 +6,7 @@ import {
   shouldAutoEnd,
   checkSilenceTimeout,
   formatTranscriptForCheckpoint,
+  shouldResumeUserTurn,
 } from '@/server/session-logic';
 
 describe('shouldWarn (server)', () => {
@@ -134,5 +135,23 @@ describe('formatTranscriptForCheckpoint (server)', () => {
     const result = formatTranscriptForCheckpoint(transcript);
 
     expect(() => JSON.parse(result)).not.toThrow();
+  });
+});
+
+// Implements #50: Silence auto-end never fires after a brief mic noise
+describe('shouldResumeUserTurn (server)', () => {
+  const GRACE_MS = 20_000;
+
+  it('returns false when not waiting for an AI response', () => {
+    expect(shouldResumeUserTurn(null, 50_000, GRACE_MS)).toBe(false);
+  });
+
+  it('returns false while still inside the grace period', () => {
+    expect(shouldResumeUserTurn(10_000, 29_999, GRACE_MS)).toBe(false);
+  });
+
+  it('returns true once the AI has stayed silent for the whole grace period', () => {
+    expect(shouldResumeUserTurn(10_000, 30_000, GRACE_MS)).toBe(true);
+    expect(shouldResumeUserTurn(10_000, 90_000, GRACE_MS)).toBe(true);
   });
 });

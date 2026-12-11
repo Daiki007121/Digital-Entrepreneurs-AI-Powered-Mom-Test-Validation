@@ -49,3 +49,10 @@ export const SESSION_START_TIMEOUT_MS = 25_000;
  * Kept in code so a stale hosting-side env var can never point the client at a dead host.
  */
 export const DEFAULT_RELAY_URL = 'wss://digital-entrepreneurs-relay-daiki.fly.dev';
+
+/**
+ * How long mic audio must stay above the silence threshold before it counts as the
+ * user speaking. Filters out short noises (a cough, a key press) that would otherwise
+ * be reported to the server as a finished turn.
+ */
+export const MIN_SPEECH_MS = 250;

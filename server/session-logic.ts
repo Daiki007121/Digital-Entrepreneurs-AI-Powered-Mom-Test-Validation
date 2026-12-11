@@ -61,3 +61,18 @@ export function formatTranscriptForCheckpoint(
 ): string {
   return JSON.stringify(transcript);
 }
+
+/**
+ * Decides whether a turn that was handed to the AI should go back to the user
+ * because the AI never started answering.
+ * @param awaitingAiSince - When the client reported the user's turn as complete; null if the AI is not being waited on
+ * @param now - Current time (ms)
+ * @param graceMs - How long the AI gets to start answering
+ */
+export function shouldResumeUserTurn(
+  awaitingAiSince: number | null,
+  now: number,
+  graceMs: number,
+): boolean {
+  return awaitingAiSince !== null && now - awaitingAiSince >= graceMs;
+}

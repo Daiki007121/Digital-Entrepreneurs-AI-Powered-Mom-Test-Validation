@@ -163,6 +163,11 @@ export function LiveInterviewView({
           },
           onSilenceDetected: (seconds: number) => {
             store.setSilenceSeconds(seconds);
+            // Implements #50: the server only counts silence during the user's turn, so
+            // a running count while we show "thinking" means the AI never answered
+            if (seconds > 0 && useInterviewStore.getState().aiState === 'thinking') {
+              store.setAiState('listening');
+            }
           },
           onSessionEnded: () => {
             handleEndSession();

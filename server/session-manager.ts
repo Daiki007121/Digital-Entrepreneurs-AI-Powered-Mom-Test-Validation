@@ -13,12 +13,14 @@ import {
   TRANSCRIPT_CHECKPOINT_INTERVAL_MS,
   GEMINI_CONNECT_TIMEOUT_MS,
   AUDIO_DRAIN_BUFFER_MS,
+  AI_RESPONSE_GRACE_MS,
 } from './constants.js';
 import {
   shouldWarn,
   shouldAutoEnd,
   checkSilenceTimeout,
   formatTranscriptForCheckpoint,
+  shouldResumeUserTurn,
 } from './session-logic.js';
 
 /** Maps client WebSocket connections to their active sessions + relays */
@@ -56,6 +58,7 @@ export class SessionManager {
       aiReady: false,
       isUserTurn: false,
       lastAudioSentAt: null,
+      awaitingAiSince: null,
       warningsSent: new Set(),
       checkpointTimer: null,
       durationTimer: null,
@@ -67,13 +70,14 @@ export class SessionManager {
         onTranscript: (entry: TranscriptEntry) => {
           session.transcript.push(entry);
           session.lastActivityAt = Date.now();
-          session.silenceStartedAt = null; // Reset silence on transcript activity
+          this.clearSilence(ws, session); // Reset silence on transcript activity
           if (!session.aiReady) session.aiReady = true;
         },
         onTurnComplete: () => {
           // AI finished speaking. Now it is the user's turn.
           session.isUserTurn = true;
-          session.silenceStartedAt = null;
+          session.awaitingAiSince = null;
+          this.clearSilence(ws, session);
         },
         onError: (error: string) => {
           console.error(`[SessionManager] Gemini error for ${config.interviewId}:`, error);
@@ -81,6 +85,8 @@ export class SessionManager {
         },
         onAudioSent: () => {
           session.lastAudioSentAt = Date.now();
+          // The AI is answering — no need to hand the turn back to the user
+          session.awaitingAiSince = null;
         },
       },
       config.sampleRate || 24000
@@ -149,7 +155,10 @@ export class SessionManager {
     entry.session.lastActivityAt = Date.now();
     // Reset silence timer since user concluded turn and we are waiting for AI
     entry.session.isUserTurn = false;
-    entry.session.silenceStartedAt = null;
+    // Implements #50: remember when we started waiting so a turn the AI never
+    // answers (e.g. it was only a mic noise) can be handed back to the user
+    entry.session.awaitingAiSince = Date.now();
+    this.clearSilence(ws, entry.session);
     entry.relay.sendTurnComplete();
     // Flush user transcript promptly (~2.5s after user stops speaking),
     // decoupled from Gemini response latency which can be 120s+ in later turns
@@ -165,10 +174,26 @@ export class SessionManager {
 
     const { session } = entry;
 
-    // Don't track silence until AI has spoken at least once, and only during user's turn
-    if (!session.aiReady || !session.isUserTurn) {
-      session.silenceStartedAt = null; // clear any errant silence timer
+    // Don't track silence until AI has spoken at least once
+    if (!session.aiReady) {
+      this.clearSilence(ws, session);
       return;
+    }
+
+    // Only track silence during the user's turn. Implements #50: if the turn was handed
+    // to the AI but it never started answering, give the turn back to the user —
+    // otherwise silence tracking stays off and the session can never auto-end.
+    if (!session.isUserTurn) {
+      if (shouldResumeUserTurn(session.awaitingAiSince, Date.now(), AI_RESPONSE_GRACE_MS)) {
+        session.isUserTurn = true;
+        session.awaitingAiSince = null;
+        console.log(
+          `[SessionManager] No AI response after client_turn_complete — resuming user turn: ${session.interviewId}`,
+        );
+      } else {
+        this.clearSilence(ws, session);
+        return;
+      }
     }
 
     // Don't count silence while AI audio is still draining on the client
@@ -176,7 +201,7 @@ export class SessionManager {
       session.lastAudioSentAt !== null &&
       Date.now() - session.lastAudioSentAt < AUDIO_DRAIN_BUFFER_MS
     ) {
-      session.silenceStartedAt = null;
+      this.clearSilence(ws, session);
       return;
     }
 
@@ -212,7 +237,7 @@ export class SessionManager {
       }
     } else {
       // Above threshold — speaking
-      session.silenceStartedAt = null;
+      this.clearSilence(ws, session);
     }
   }
 
@@ -269,6 +294,17 @@ export class SessionManager {
     for (const [ws] of this.sessions) {
       void this.endSession(ws);
     }
+  }
+
+  /**
+   * Stops the running silence count and tells the client to reset its counter.
+   * The client only updates the counter from server messages, so without this
+   * it would stay frozen at the last value. No-op when no silence is being counted.
+   */
+  private clearSilence(ws: WebSocket, session: ActiveSession): void {
+    if (session.silenceStartedAt === null) return;
+    session.silenceStartedAt = null;
+    this.sendToClient(ws, { type: 'silence_detected', silenceSeconds: 0 });
   }
 
   /** Checks interview duration and sends warnings or auto-ends */

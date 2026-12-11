@@ -18,3 +18,11 @@ export const GEMINI_CONNECT_TIMEOUT_MS = 20_000;
 
 /** Time after last AI audio chunk before user-turn silence tracking starts (ms) */
 export const AUDIO_DRAIN_BUFFER_MS = 3_000;
+
+/**
+ * How long to wait for the AI to start answering after the client reports the user's
+ * turn as complete. If no AI audio arrives in this window (e.g. the "turn" was only a
+ * mic noise, so Gemini has nothing to answer), the turn goes back to the user so the
+ * silence timeout can still end the session.
+ */
+export const AI_RESPONSE_GRACE_MS = 20_000;

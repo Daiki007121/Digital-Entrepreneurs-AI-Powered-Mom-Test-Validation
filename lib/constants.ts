@@ -31,6 +31,13 @@ export const WS_RECONNECT_MAX_RETRIES = 5;
 /** RMS silence threshold — values below this are considered silence */
 export const RMS_SILENCE_THRESHOLD = 0.05;
 
+/**
+ * How long mic audio must stay above the silence threshold before it counts as the
+ * user speaking. Filters out short noises (a cough, a key press) that would otherwise
+ * be reported to the server as a finished turn.
+ */
+export const MIN_SPEECH_MS = 250;
+
 /** Transcript checkpoint interval in milliseconds (30 seconds) */
 export const TRANSCRIPT_CHECKPOINT_INTERVAL_MS = 30_000;
 

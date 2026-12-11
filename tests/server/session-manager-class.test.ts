@@ -459,6 +459,104 @@ describe('SessionManager', () => {
       Date.now = realDateNow;
     });
 
+    // Implements #50: Silence auto-end never fires after a brief mic noise
+    describe('turn handed to an AI that never answers', () => {
+      const parseSent = () => mockWsSend.mock.calls.map((c) => JSON.parse(c[0] as string));
+      let nowSpy: jest.SpyInstance;
+      let now: number;
+      const advance = (ms: number) => {
+        now += ms;
+        nowSpy.mockReturnValue(now);
+      };
+
+      beforeEach(() => {
+        jest.useRealTimers();
+        now = Date.now();
+        nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+      });
+
+      afterEach(() => {
+        nowSpy.mockRestore();
+      });
+
+      it('tells the client to reset its counter when silence tracking stops', async () => {
+        const ws = createMockWs() as unknown as import('ws').WebSocket;
+        await createReadySession(ws);
+
+        manager.handleRms(ws, 0.001);
+        advance(30_000);
+        manager.handleRms(ws, 0.001);
+        mockWsSend.mockClear();
+
+        // A mic blip: the browser reports the user's turn as complete
+        manager.handleTurnComplete(ws);
+
+        expect(parseSent()).toContainEqual({ type: 'silence_detected', silenceSeconds: 0 });
+      });
+
+      it('does not track silence during the grace period after client_turn_complete', async () => {
+        const ws = createMockWs() as unknown as import('ws').WebSocket;
+        await createReadySession(ws);
+
+        manager.handleTurnComplete(ws);
+        mockWsSend.mockClear();
+
+        advance(19_000);
+        manager.handleRms(ws, 0.001);
+        advance(500);
+        manager.handleRms(ws, 0.001);
+
+        expect(parseSent().some((c: { type: string }) => c.type === 'silence_detected')).toBe(false);
+      });
+
+      it('resumes silence tracking and auto-ends when the AI never responds', async () => {
+        const ws = createMockWs() as unknown as import('ws').WebSocket;
+        await createReadySession(ws);
+
+        manager.handleTurnComplete(ws);
+        mockWsSend.mockClear();
+
+        // Grace period (20s) passes with no AI audio: the turn returns to the user
+        advance(20_000);
+        manager.handleRms(ws, 0.001);
+
+        // 6s of silence later the client is warned again
+        advance(6_000);
+        manager.handleRms(ws, 0.001);
+        expect(
+          parseSent().some(
+            (c: { type: string; silenceSeconds?: number }) =>
+              c.type === 'silence_detected' && (c.silenceSeconds ?? 0) >= 5,
+          ),
+        ).toBe(true);
+
+        // ...and at 35s of silence the session auto-ends
+        advance(30_000);
+        manager.handleRms(ws, 0.001);
+        expect(
+          parseSent().some((c: { message?: string }) => c.message === 'Auto-ending due to extended silence'),
+        ).toBe(true);
+      });
+
+      it('keeps waiting when the AI starts answering within the grace period', async () => {
+        const ws = createMockWs() as unknown as import('ws').WebSocket;
+        const callbacks = await createReadySession(ws);
+
+        manager.handleTurnComplete(ws);
+        advance(2_000);
+        callbacks.onAudioSent(); // AI began its answer
+        mockWsSend.mockClear();
+
+        // Long answer still in progress well past the grace period
+        advance(40_000);
+        manager.handleRms(ws, 0.001);
+        advance(10_000);
+        manager.handleRms(ws, 0.001);
+
+        expect(parseSent().some((c: { type: string }) => c.type === 'silence_detected')).toBe(false);
+      });
+    });
+
     it('skips silence detection while audio is still draining (lastAudioSentAt is recent)', async () => {
       jest.useRealTimers();
       const ws = createMockWs() as unknown as import('ws').WebSocket;

@@ -43,3 +43,9 @@ export const POST_SESSION_NAV_DELAY_MS = 2000;
 /** Safety timeout waiting for session_started from server (ms). 5s buffer above server-side Gemini timeout. */
 export const SESSION_START_TIMEOUT_MS = 25_000;
 
+
+/**
+ * Production relay server (Fly.io). Public value — it ships to the browser.
+ * Kept in code so a stale hosting-side env var can never point the client at a dead host.
+ */
+export const DEFAULT_RELAY_URL = 'wss://digital-entrepreneurs-relay-daiki.fly.dev';

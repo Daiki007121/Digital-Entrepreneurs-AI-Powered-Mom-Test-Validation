@@ -65,7 +65,8 @@ Create **two** env files:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-supabase-anon-key>
-NEXT_PUBLIC_RELAY_SERVER_URL=ws://localhost:8081
+# Optional — defaults to the production relay; set to use a local relay
+NEXT_PUBLIC_RELAY_URL=ws://localhost:8081
 ```
 
 **`server/.env`** (Relay server):

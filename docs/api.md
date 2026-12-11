@@ -13,7 +13,7 @@ The Digital Entrepreneurs platform exposes two API surfaces:
 
 | Environment | WebSocket Relay | HTTP REST API |
 |---|---|---|
-| Production | `wss://digital-entrepreneurs-relay.fly.dev/ws` | `https://digital-entrepreneurs.vercel.app/api` |
+| Production | `wss://digital-entrepreneurs-relay-daiki.fly.dev/ws` | `https://digital-entrepreneurs.vercel.app/api` |
 | Local dev | `ws://localhost:8081/ws` | `http://localhost:3000/api` |
 
 The relay server also exposes a plain HTTP endpoint on the same host/port (not `/ws`) for the health check.
@@ -28,7 +28,7 @@ Connect to the WebSocket endpoint:
 
 ```
 ws://localhost:8081/ws           (local dev)
-wss://digital-entrepreneurs-relay.fly.dev/ws   (production)
+wss://digital-entrepreneurs-relay-daiki.fly.dev/ws   (production)
 ```
 
 No authentication headers are required at the WebSocket connection level. Session ownership is established by passing `userId` and `interviewId` in the `start_session` message (see below). The relay server validates these against Supabase using the service role key server-side.
@@ -414,7 +414,7 @@ Authentication is required for all endpoints except the relay's `/health`. The c
 
 Returns server uptime. No authentication required. This is on the **relay server**, not the Next.js app.
 
-**URL:** `http://localhost:8081/health` (local) or `https://digital-entrepreneurs-relay.fly.dev/health`
+**URL:** `http://localhost:8081/health` (local) or `https://digital-entrepreneurs-relay-daiki.fly.dev/health`
 
 **Response 200:**
 ```json

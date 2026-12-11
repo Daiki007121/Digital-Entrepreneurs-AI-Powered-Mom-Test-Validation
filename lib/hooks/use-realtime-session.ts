@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WS_RECONNECT_MAX_RETRIES, WS_CLOSE_DELAY_MS } from '@/lib/constants';
 import { logger } from '@/lib/logger';
+import { getRelayUrl } from '@/lib/relay-url';
 import type { TranscriptEntry } from '@/types';
 
 type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'disconnected' | 'error';
@@ -46,7 +47,7 @@ interface RealtimeSessionReturn {
   sendTurnComplete: () => void;
 }
 
-const RELAY_URL = process.env.NEXT_PUBLIC_RELAY_SERVER_URL || 'ws://localhost:8081';
+const RELAY_URL = getRelayUrl();
 
 /**
  * Hook for managing WebSocket connection to the relay server.

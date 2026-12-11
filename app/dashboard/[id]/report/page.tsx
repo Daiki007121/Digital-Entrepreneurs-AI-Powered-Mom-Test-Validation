@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { getAuthUser } from '@/lib/auth';
+import { SESSION_EXPIRED_PATH } from '@/lib/constants';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { ValidationScore } from '@/components/interview/validation-score';
 import { PainPointCard } from '@/components/interview/pain-point-card';
@@ -20,7 +21,7 @@ export default async function ReportPage({ params }: PageProps) {
   try {
     user = await getAuthUser();
   } catch {
-    redirect('/login');
+    redirect(SESSION_EXPIRED_PATH);
   }
 
   const supabase = createServerSupabaseClient();
